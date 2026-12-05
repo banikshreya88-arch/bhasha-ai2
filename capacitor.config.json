@@ -1,18 +1,13 @@
-import type { CapacitorConfig } from "@capacitor/cli";
-
-const config: CapacitorConfig = {
-  appId: "com.bhasha.ai",
-  appName: "BHASHA AI",
-  webDir: "dist",
-  backgroundColor: "#060B18",
-  android: {
-    backgroundColor: "#060B18",
-    allowMixedContent: false,
+{
+  "appId": "com.bhasha.ai",
+  "appName": "BHASHA AI",
+  "webDir": "dist",
+  "backgroundColor": "#060B18",
+  "android": {
+    "backgroundColor": "#060B18",
+    "allowMixedContent": false
   },
-  server: {
-    androidScheme: "https",
-  },
-};
-
-export default config;
-
+  "server": {
+    "androidScheme": "https"
+  }
+}
