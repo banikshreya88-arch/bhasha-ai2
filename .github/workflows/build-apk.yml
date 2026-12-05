@@ -48,13 +48,15 @@ jobs:
       - name: Build Vite web app
         run: npm run build
 
-      - name: Add Android platform
-        run: npx cap add android
+      - name: Sync and add Android platform
+        run: |
+          npx cap add android
+          npx cap sync android
 
       - name: Configure Android permissions
         run: |
           node <<'NODE'
-          const fs = require("fs");
+          const fs = require("node:fs");
 
           const manifestPath = "android/app/src/main/AndroidManifest.xml";
           let manifest = fs.readFileSync(manifestPath, "utf8");
@@ -65,13 +67,8 @@ jobs:
             "android.permission.CAMERA",
           ];
 
-          manifest = manifest.replace(
-            "<manifest",
-            "<manifest"
-          );
-
           for (const permission of permissions) {
-            if (!manifest.includes(permission)) {
+            if (!manifest.includes(`android:name="${permission}"`)) {
               manifest = manifest.replace(
                 "<application",
                 `    <uses-permission android:name="${permission}" />\n    <application`
@@ -81,9 +78,6 @@ jobs:
 
           fs.writeFileSync(manifestPath, manifest);
           NODE
-
-      - name: Sync Capacitor
-        run: npx cap sync android
 
       - name: Build debug APK
         working-directory: android
