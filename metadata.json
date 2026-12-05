@@ -1,0 +1,6 @@
+{
+  "name": "BHASHA AI",
+  "description": "Chat • Learn • Create • Grow — India's Complete AI Assistant",
+  "requestFramePermissions": ["microphone", "camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
