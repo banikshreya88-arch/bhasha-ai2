@@ -7,6 +7,11 @@ import {
   VoiceName,
 } from "../types";
 
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
+function apiUrl(path: string): string {
+  return `${API_BASE}${path}`;
+}
+
 export class ApiError extends Error {
   code?: string;
   schemaSql?: string;
@@ -39,12 +44,12 @@ async function parseJsonResponse<T>(res: Response): Promise<T> {
 }
 
 export async function fetchHealth(): Promise<HealthStatus> {
-  const res = await fetch("/api/health");
+  const res = await fetch(apiUrl("/api/health"));
   return parseJsonResponse<HealthStatus>(res);
 }
 
 export async function fetchConversations(): Promise<Conversation[]> {
-  const res = await fetch("/api/conversations");
+  const res = await fetch(apiUrl("/api/conversations"));
   const data = await parseJsonResponse<{ conversations: Conversation[] }>(res);
   return data.conversations;
 }
@@ -52,7 +57,7 @@ export async function fetchConversations(): Promise<Conversation[]> {
 export async function createConversation(
   title = "New Chat"
 ): Promise<Conversation> {
-  const res = await fetch("/api/conversations", {
+  const res = await fetch(apiUrl("/api/conversations"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ title }),
@@ -62,22 +67,25 @@ export async function createConversation(
 }
 
 export async function deleteConversation(id: string): Promise<void> {
-  const res = await fetch(`/api/conversations/${encodeURIComponent(id)}`, {
-    method: "DELETE",
-  });
+  const res = await fetch(
+    apiUrl(`/api/conversations/${encodeURIComponent(id)}`),
+    {
+      method: "DELETE",
+    }
+  );
   await parseJsonResponse<{ deleted: boolean }>(res);
 }
 
 export async function fetchMessages(conversationId: string): Promise<Message[]> {
   const res = await fetch(
-    `/api/conversations/${encodeURIComponent(conversationId)}/messages`
+    apiUrl(`/api/conversations/${encodeURIComponent(conversationId)}/messages`)
   );
   const data = await parseJsonResponse<{ messages: Message[] }>(res);
   return data.messages;
 }
 
 export async function fetchMemories(): Promise<MemoryItem[]> {
-  const res = await fetch("/api/memories");
+  const res = await fetch(apiUrl("/api/memories"));
   const data = await parseJsonResponse<{ memories: MemoryItem[] }>(res);
   return data.memories;
 }
@@ -86,7 +94,7 @@ export async function createMemory(
   content: string,
   category = "general"
 ): Promise<MemoryItem> {
-  const res = await fetch("/api/memories", {
+  const res = await fetch(apiUrl("/api/memories"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ content, category }),
@@ -96,7 +104,7 @@ export async function createMemory(
 }
 
 export async function deleteMemory(id: string): Promise<void> {
-  const res = await fetch(`/api/memories/${encodeURIComponent(id)}`, {
+  const res = await fetch(apiUrl(`/api/memories/${encodeURIComponent(id)}`), {
     method: "DELETE",
   });
   await parseJsonResponse<{ deleted: boolean }>(res);
@@ -122,7 +130,7 @@ export interface StreamChatParams {
 }
 
 export async function streamChat(params: StreamChatParams): Promise<void> {
-  const res = await fetch("/api/chat/stream", {
+  const res = await fetch(apiUrl("/api/chat/stream"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     signal: params.signal,
@@ -215,7 +223,7 @@ export async function generateImage(params: {
   conversationId?: string | null;
   assistantMessage?: Message;
 }> {
-  const res = await fetch("/api/images/generate", {
+  const res = await fetch(apiUrl("/api/images/generate"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(params),
@@ -236,7 +244,7 @@ export async function editImage(params: {
   conversationId?: string | null;
   assistantMessage?: Message;
 }> {
-  const res = await fetch("/api/images/edit", {
+  const res = await fetch(apiUrl("/api/images/edit"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(params),
@@ -248,7 +256,7 @@ export async function transcribeAudio(
   audioBase64: string,
   mimeType: string
 ): Promise<string> {
-  const res = await fetch("/api/voice/transcribe", {
+  const res = await fetch(apiUrl("/api/voice/transcribe"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ audioBase64, mimeType }),
@@ -261,7 +269,7 @@ export async function synthesizeSpeech(
   text: string,
   voiceName: VoiceName = "Kore"
 ): Promise<string> {
-  const res = await fetch("/api/voice/tts", {
+  const res = await fetch(apiUrl("/api/voice/tts"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ text, voiceName }),

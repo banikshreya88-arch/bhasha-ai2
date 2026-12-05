@@ -1,0 +1,10 @@
+{
+  "appId": "com.bhashaai.assistant",
+  "appName": "BHASHA AI",
+  "webDir": "dist",
+  "backgroundColor": "#060B18",
+  "android": {
+    "backgroundColor": "#060B18",
+    "allowMixedContent": false
+  }
+}
