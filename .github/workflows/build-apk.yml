@@ -4,128 +4,97 @@ on:
   push:
     branches:
       - main
-      - master
   workflow_dispatch:
-    inputs:
-      app_url:
-        description: "Hosted BHASHA AI backend URL (optional, defaults to repository variable APP_URL)"
-        required: false
-        type: string
 
 permissions:
   contents: read
 
 jobs:
   build-apk:
-    name: Build BHASHA AI Android APK
+    name: Build BHASHA AI Debug APK
     runs-on: ubuntu-latest
+
+    env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      VITE_API_BASE_URL: ${{ vars.APP_URL || secrets.APP_URL || '' }}
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
+      - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+          cache: npm
 
-      - name: Setup Java 21
+      - name: Set up Java
         uses: actions/setup-java@v4
         with:
-          distribution: "temurin"
+          distribution: temurin
           java-version: "21"
+          cache: gradle
 
-      - name: Setup Android SDK
+      - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
       - name: Install dependencies
-        run: npm install
+        run: npm ci
 
-      - name: Build web bundle
-        env:
-          VITE_API_BASE_URL: ${{ inputs.app_url || vars.APP_URL || '' }}
+      - name: Build Vite web app
         run: npm run build
-
-      - name: Install Capacitor Android tooling
-        run: npm install --no-save @capacitor/core @capacitor/cli @capacitor/android
 
       - name: Add Android platform
         run: npx cap add android
 
-      - name: Configure Android permissions and app icons
+      - name: Configure Android permissions
         run: |
-          node -e '
-            const fs = require("fs");
-            const manifestPath = "android/app/src/main/AndroidManifest.xml";
-            let xml = fs.readFileSync(manifestPath, "utf8");
-            const perms = [
-              "android.permission.INTERNET",
-              "android.permission.RECORD_AUDIO",
-              "android.permission.MODIFY_AUDIO_SETTINGS",
-              "android.permission.CAMERA"
-            ];
-            for (const p of perms) {
-              if (!xml.includes(p)) {
-                xml = xml.replace(
-                  "<application",
-                  `<uses-permission android:name="${p}" />\n    <application`
-                );
-              }
-            }
-            fs.writeFileSync(manifestPath, xml, "utf8");
-          '
-          if command -v convert >/dev/null 2>&1 && [ -f "public/pwa-512x512.png" ]; then
-            convert public/pwa-512x512.png -resize 48x48 android/app/src/main/res/mipmap-mdpi/ic_launcher.png
-            convert public/pwa-512x512.png -resize 48x48 android/app/src/main/res/mipmap-mdpi/ic_launcher_round.png
-            convert public/pwa-512x512.png -resize 72x72 android/app/src/main/res/mipmap-hdpi/ic_launcher.png
-            convert public/pwa-512x512.png -resize 72x72 android/app/src/main/res/mipmap-hdpi/ic_launcher_round.png
-            convert public/pwa-512x512.png -resize 96x96 android/app/src/main/res/mipmap-xhdpi/ic_launcher.png
-            convert public/pwa-512x512.png -resize 96x96 android/app/src/main/res/mipmap-xhdpi/ic_launcher_round.png
-            convert public/pwa-512x512.png -resize 144x144 android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png
-            convert public/pwa-512x512.png -resize 144x144 android/app/src/main/res/mipmap-xxhdpi/ic_launcher_round.png
-            convert public/pwa-512x512.png -resize 192x192 android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
-            convert public/pwa-512x512.png -resize 192x192 android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png
-          fi
+          node <<'NODE'
+          const fs = require("fs");
 
-      - name: Sync Capacitor Android project
+          const manifestPath = "android/app/src/main/AndroidManifest.xml";
+          let manifest = fs.readFileSync(manifestPath, "utf8");
+
+          const permissions = [
+            "android.permission.INTERNET",
+            "android.permission.RECORD_AUDIO",
+            "android.permission.CAMERA",
+          ];
+
+          manifest = manifest.replace(
+            "<manifest",
+            "<manifest"
+          );
+
+          for (const permission of permissions) {
+            if (!manifest.includes(permission)) {
+              manifest = manifest.replace(
+                "<application",
+                `    <uses-permission android:name="${permission}" />\n    <application`
+              );
+            }
+          }
+
+          fs.writeFileSync(manifestPath, manifest);
+          NODE
+
+      - name: Sync Capacitor
         run: npx cap sync android
 
-      - name: Build Debug APK with Gradle
+      - name: Build debug APK
         working-directory: android
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug
 
-      - name: Prepare APK artifact
-        run: |
-          mkdir -p apk-output
-          cp android/app/build/outputs/apk/debug/app-debug.apk apk-output/BHASHA-AI-debug.apk
-
-      - name: Build Signed Release APK (optional, when signing secrets are set)
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/app/release-keystore.jks
-            cd android
-            ./gradlew assembleRelease \
-              -Pandroid.injected.signing.store.file=release-keystore.jks \
-              -Pandroid.injected.signing.store.password="$ANDROID_KEYSTORE_PASSWORD" \
-              -Pandroid.injected.signing.key.alias="$ANDROID_KEY_ALIAS" \
-              -Pandroid.injected.signing.key.password="$ANDROID_KEY_PASSWORD"
-            cd ..
-            cp android/app/build/outputs/apk/release/app-release.apk apk-output/BHASHA-AI-release.apk
-            rm -f android/app/release-keystore.jks
-          else
-            echo "Signing secrets not configured; skipping release APK."
-          fi
-
-      - name: Upload BHASHA AI APK Artifact
+      - name: Upload app-debug.apk
         uses: actions/upload-artifact@v4
         with:
-          name: BHASHA-AI-Android-APK
-          path: apk-output/*.apk
+          name: app-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
           retention-days: 30
