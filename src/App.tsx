@@ -131,6 +131,7 @@ export default function App() {
   const [isVoiceModalOpen, setIsVoiceModalOpen] = useState(false);
   const [isSchemaModalOpen, setIsSchemaModalOpen] = useState(false);
   const [supabaseMissingTables, setSupabaseMissingTables] = useState(false);
+  const [missingServices, setMissingServices] = useState<string[]>([]);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
   const abortControllerRef = useRef<AbortController | null>(null);
@@ -160,6 +161,14 @@ export default function App() {
       try {
         const health = await fetchHealth();
         if (!mounted) return;
+        const missing: string[] = [];
+        if (!health.gemini) missing.push("Gemini AI");
+        if (health.supabaseErrorCode === "SUPABASE_NOT_CONFIGURED") {
+          missing.push("Supabase");
+        }
+        if (!health.cloudflare) missing.push("Cloudflare Image AI");
+        setMissingServices(missing);
+
         if (health.supabaseErrorCode === "SUPABASE_TABLES_MISSING") {
           setSupabaseMissingTables(true);
         }
@@ -737,6 +746,25 @@ export default function App() {
         <OfflineIndicator />
 
         {/* Optional Setup / Error Notice */}
+        {missingServices.length > 0 && (
+          <div className="flex items-center justify-between gap-3 border-b border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200 sm:px-6">
+            <div className="flex items-center gap-2 min-w-0">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span className="truncate">
+                Environment variables pending for {missingServices.join(", ")}. Configure them in your cloud hosting Secrets panel.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setMissingServices([])}
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md hover:bg-amber-100 dark:hover:bg-amber-900/40"
+              aria-label="Dismiss configuration notice"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+
         {supabaseMissingTables && (
           <div className="flex items-center justify-between gap-3 border-b border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200 sm:px-6">
             <div className="flex items-center gap-2 min-w-0">
