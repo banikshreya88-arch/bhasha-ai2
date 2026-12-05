@@ -1,7 +1,7 @@
 import type { CapacitorConfig } from "@capacitor/cli";
 
 const config: CapacitorConfig = {
-  appId: "com.bhashaai.assistant",
+  appId: "com.bhasha.ai",
   appName: "BHASHA AI",
   webDir: "dist",
   backgroundColor: "#060B18",
@@ -15,3 +15,4 @@ const config: CapacitorConfig = {
 };
 
 export default config;
+
